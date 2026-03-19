@@ -161,10 +161,52 @@ export class WSPlayer {
         this.redirectNativeMediaErrors = opts.hasOwnProperty('redirectNativeMediaErrors') ?
             opts.redirectNativeMediaErrors : true;
 
-        if(this.redirectNativeMediaErrors) {
-            this.player.addEventListener('error', () => {
+        this._boundHandlers = {
+            play: () => {
+                this.continuousRecording.pause(false);
+                this.eventRecording.pause(false);
+                if (!this.isPlaying()) {
+                    this.client.start();
+                }
+            },
+            pause: () => {
+                this.client.stop();
+                this.continuousRecording.pause(true);
+                this.eventRecording.pause(true);
+            },
+            seeking: () => {
+                if(this.player.buffered.length) {
+                    let bStart = this.player.buffered.start(0);
+                    let bEnd   = this.player.buffered.end(0);
+                    let bDuration = bEnd - bStart;
+                    if (bDuration > 0 && (this.player.currentTime < bStart || this.player.currentTime > bEnd)) {
+                        if(this.player.currentTime < bStart){
+                            this.player.currentTime = bStart;
+                        }
+                        else{
+                            this.player.currentTime = bEnd - 1;
+                        }
+                    }
+                }
+            },
+            abort: () => {
+                this.client.stop();
+                this.transport.disconnect().then(() => {
+                    this.client.destroy();
+                });
+            },
+            error: () => {
                 this.error(this.player.error.code);
-            }, false);
+            }
+        };
+
+        this.player.addEventListener('play', this._boundHandlers.play, false);
+        this.player.addEventListener('pause', this._boundHandlers.pause, false);
+        this.player.addEventListener('seeking', this._boundHandlers.seeking, false);
+        this.player.addEventListener('abort', this._boundHandlers.abort, false);
+
+        if(this.redirectNativeMediaErrors) {
+            this.player.addEventListener('error', this._boundHandlers.error, false);
         }
     }
 
@@ -229,12 +271,14 @@ export class WSPlayer {
         this.url = url;
         let transport = this.modules[type].transport;
         this.transport = new transport.constructor(this.endpoint, this.type, transport.options);
-        this.transport.eventSource.addEventListener('error', (errorEvent)=>{
+        this._transportErrorHandler = (errorEvent) => {
             this.error(errorEvent.detail);
-        });
-        this.transport.eventSource.addEventListener('info', (infoEvent)=>{
+        };
+        this._transportInfoHandler = (infoEvent) => {
             this.info(infoEvent.detail)
-        });
+        };
+        this.transport.eventSource.addEventListener('error', this._transportErrorHandler);
+        this.transport.eventSource.addEventListener('info', this._transportInfoHandler);
 
         let lastType = this.type;
         this.type = (StreamType.isSupported(type)?type:false) || StreamType.fromMime(type);
@@ -336,7 +380,17 @@ export class WSPlayer {
     }
 
     async destroy() {
+        this.player.removeEventListener('play', this._boundHandlers.play, false);
+        this.player.removeEventListener('pause', this._boundHandlers.pause, false);
+        this.player.removeEventListener('seeking', this._boundHandlers.seeking, false);
+        this.player.removeEventListener('abort', this._boundHandlers.abort, false);
+        if(this.redirectNativeMediaErrors) {
+            this.player.removeEventListener('error', this._boundHandlers.error, false);
+        }
+
         if (this.transport) {
+            this.transport.eventSource.removeEventListener('error', this._transportErrorHandler);
+            this.transport.eventSource.removeEventListener('info', this._transportInfoHandler);
             if (this.client) {
                 await this.client.detachTransport();
             }
