@@ -29,6 +29,7 @@ export class BaseClient {
     }
     
     destroy() {
+        this.stopStreamFlush();
         this.detachTransport();
     }
 

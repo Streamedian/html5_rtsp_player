@@ -122,7 +122,13 @@ export class MSEBuffer {
         this.eventSource.destroy();
         this.clear();
         this.queue = [];
-        this.mediaSource.removeSourceBuffer(this.sourceBuffer);
+        if (this.sourceBuffer) {
+            try {
+                this.mediaSource.removeSourceBuffer(this.sourceBuffer);
+            } catch (e) {
+                Log.warn("Failed to remove source buffer");
+            }
+        }
     }
 
     clear() {
@@ -325,6 +331,11 @@ export class MSE {
     }
 
     destroy() {
+        if (this._sourceOpen) {
+            this.eventSource.removeEventListener('sourceopen', this._sourceOpen);
+            this.eventSource.removeEventListener('sourceended', this._sourceEnded);
+            this.eventSource.removeEventListener('sourceclose', this._sourceClose);
+        }
         this.reset();
         this.eventSource.destroy();
         this.mediaSource = null;
