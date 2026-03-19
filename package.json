@@ -1,6 +1,6 @@
 {
   "name": "streamedian",
-  "version": "1.8.3",
+  "version": "1.8.4",
   "description": "HTML5 MSE RTSP player over websockets",
   "license": "Apache2",
   "author": "Streamedian <streamedian.player@gmail.com> (http://streamedian.com/)",
@@ -10,6 +10,14 @@
     "rtsp",
     "mse",
     "streaming"
+  ],
+  "main": "streamedian.min.js",
+  "module": "streamedian.js",
+  "types": "index.d.ts",
+  "files": [
+    "streamedian.min.js",
+    "streamedian.js",
+    "index.d.ts"
   ],
   "contributors": [
     {
